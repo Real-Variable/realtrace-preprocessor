@@ -1,0 +1,274 @@
+openapi: 3.0.0
+
+info:
+  title: Real Trace Warehouse API
+  version: 1.0.0
+  description: Warehouse API documentation for Real Trace Shipment Management System.
+
+servers:
+  - url: https://api.extprepros.uat-realtrace.realware.tech
+    description: UAT Environment
+
+tags:
+  - name: DHL Hamburg APIs
+    description: APIs for DHL Hamburg warehouse integration
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+
+  schemas:
+    ActualDeliveryRequest:
+      type: object
+      required:
+        - shipmentId
+        - containerNumber
+        - deliveryDate
+      properties:
+        clientId:
+          type: string
+          enum: [DHL_HAMBURG]
+          default: DHL_HAMBURG
+        shipmentId:
+          type: string
+        containerNumber:
+          type: string
+        deliveryDate:
+          type: string
+          format: date-time
+        truckPlateNumber:
+          type: string
+        driverName:
+          type: string
+        driverContactNumber:
+          type: string
+        consigneeName:
+          type: string
+        consigneeLocation:
+          type: string
+        truckDriverLicenseNumber:
+          type: string
+        gateOutTime:
+          type: string
+          format: date-time
+
+    StockDetailsRequest:
+      type: object
+      required:
+        - shipmentId
+        - containerNumber
+      properties:
+        clientId:
+          type: string
+          enum: [DHL_HAMBURG]
+          default: DHL_HAMBURG
+        shipmentId:
+          type: string
+        containerNumber:
+          type: string
+        packageDimensions:
+          type: string
+        packageType:
+          type: string
+        numberOfPackages:
+          type: integer
+        batchNumber:
+          type: string
+        itemName:
+          type: string
+        itemDescription:
+          type: string
+        commodityType:
+          type: string
+        consigneeName:
+          type: string
+        consigneeLocation:
+          type: string
+        warehouseGateInDate:
+          type: string
+          format: date-time
+        packageWeight:
+          type: number
+
+    SuccessResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Success
+
+    ErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Validation error
+
+security:
+  - bearerAuth: []
+    apiKeyAuth: []
+
+paths:
+  /api/v1/warehouse/warehouseBooking-details:
+    get:
+      tags:
+        - DHL Hamburg APIs
+      summary: Get Delivery Schedule
+      description: Fetch pending delivery schedules for the authenticated client
+      operationId: getDeliverySchedule
+      responses:
+        '200':
+          description: Delivery schedule fetched successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    containerNumber:
+                      type: string
+                    shipmentId:
+                      type: string
+                    shipperName:
+                      type: string
+                    consigneeName:
+                      type: string
+                    warehouseName:
+                      type: string
+                    scheduledDeliveryDate:
+                      type: string
+                      format: date
+                    remarks:
+                      type: string
+        '404':
+          description: No pending delivery schedule found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/warehouse/actual-delivery:
+    post:
+      tags:
+        - DHL Hamburg APIs
+      summary: Create Actual Delivery
+      description: Create actual delivery record for a container
+      operationId: createActualDelivery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActualDeliveryRequest'
+      responses:
+        '200':
+          description: Delivery saved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/warehouse/stock-details:
+    post:
+      tags:
+        - DHL Hamburg APIs
+      summary: Create Stock Details
+      description: Create or update stock details for a container
+      operationId: createStockDetails
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockDetailsRequest'
+      responses:
+        '200':
+          description: Stock details saved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/warehouse/container-at-harbour:
+    post:
+      tags:
+        - DHL Hamburg APIs
+      summary: Create Container At Harbour
+      description: Submit container pickup details at harbour
+      operationId: createContainerAtHarbour
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - shipmentId
+                - containerNumber
+                - pickupDate
+                - pickupTime
+              properties:
+                shipmentId:
+                  type: string
+                containerNumber:
+                  type: string
+                pickupDate:
+                  type: string
+                  format: date
+                pickupTime:
+                  type: string
+      responses:
+        '201':
+          description: Container at harbour submitted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  msg:
+                    type: string
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  msg:
+                    type: string
+        '409':
+          description: Already submitted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  msg:
+                    type: string

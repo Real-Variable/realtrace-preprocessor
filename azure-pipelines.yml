@@ -1,0 +1,31 @@
+
+trigger:
+  - none
+
+name: pre_processor_api_$(Date:yyyyMMdd)$(Rev:rr)_$(Build.SourceBranchName)_$(Build.BuildId)
+
+pool:
+  vmImage: "ubuntu-latest"
+
+stages:
+- stage: Build
+  jobs:
+    - job: Build_Image
+      displayName: Build Image
+      steps:
+#using node version 16.16.0
+          - task: Docker@2
+            displayName: Build image
+            inputs:
+              containerRegistry: 'Dockerconnection'
+              repository: '$(repository)'
+              command: 'build'
+              Dockerfile: 'Dockerfile'
+              tags: '$(Build.BuildId)'
+          - task: Docker@2
+            displayName: Push image
+            inputs:
+              containerRegistry: 'Dockerconnection'
+              repository: '$(repository)'
+              command: 'push'
+              tags: '$(Build.BuildId)'

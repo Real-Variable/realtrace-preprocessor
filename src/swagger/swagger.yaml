@@ -1,0 +1,84 @@
+openapi: 3.0.0
+
+info:
+  title: Real Trace API
+  version: 1.0.0
+  description: API documentation for Real Trace Shipment Management System.
+
+servers:
+  - url: http://localhost:3000
+    description: Local Environment
+
+  - url: https://api.extprepros.uat-realtrace.realware.tech
+    description: UAT Environment  
+
+tags:
+  - name: Login
+    description: Authentication APIss
+
+  - name: Shipment List
+    description: Shipment listing APIs
+
+  - name: Shipment Acceptance
+    description: Forwarder shipment acceptance APIs
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/realms/REAL_TRACE_UAT_PRO/protocol/openid-connect/token:
+    post:
+      tags:
+        - Login
+      summary: Generate Access Token
+      description: Generate JWT token from Keycloak
+      servers:
+        - url: https://auth.multitenancy.realware.app
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+                - grant_type
+                - client_id
+              properties:
+                username:
+                  type: string
+                  example: user@example.com
+                password:
+                  type: string
+                  example: YourPassword
+                grant_type:
+                  type: string
+                  enum:
+                    - password
+                  default: password
+                client_id:
+                  type: string
+                  enum:
+                    - rw_viewer
+                  default: rw_viewer
+                redirect_uri:
+                  type: string
+                  enum:
+                    - https://auth.multitenancy.realware.app/auth
+                  default: https://auth.multitenancy.realware.app/auth
+      responses:
+        '200':
+          description: Token generated successfully
+        '400':
+          description: Invalid credentials
+        '401':
+          description: Unauthorized

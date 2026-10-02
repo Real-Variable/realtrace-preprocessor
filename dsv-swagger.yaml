@@ -1,0 +1,343 @@
+openapi: 3.0.0
+
+info:
+  title: DSV Shipment APIs
+  version: 1.0.0
+  description: APIs for DSV to fetch pending shipment details and update shipment confirmation details.
+
+servers:
+  - url: https://api.extprepros.uat-realtrace.realware.tech
+    description: UAT Server
+
+  - url: http://localhost:3000
+    description: Local Server
+
+tags:
+  - name: DSV
+    description: DSV shipment integration APIs
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+
+    ClientAuthorization:
+      type: http
+      scheme: bearer
+      bearerFormat: clientId
+
+  schemas:
+    ShipmentDetailsResponse:
+      type: object
+      properties:
+        uniqueShipmentId:
+          type: string
+          example: "66f123456789abcdef123456"
+
+        shipmentDate:
+          type: string
+          format: date-time
+          example: "2026-01-01T10:00:00.000Z"
+
+        shipperName:
+          type: string
+          example: "Maxion Wheels"
+
+        originPort:
+          type: string
+          example: "Chennai"
+
+        containerNumber:
+          type: string
+          example: "MSCU1234567"
+
+        incoterms:
+          type: string
+          example: "DAP"
+
+    ShipmentConfirmationRequest:
+      type: object
+      properties:
+        carrierName:
+          type: string
+          example: "MSC"
+
+        carrierBookingNumber:
+          type: string
+          example: "BK123456"
+
+        vesselName:
+          type: string
+          example: "MSC INDIA"
+
+        gateOutDate:
+          type: string
+          format: date-time
+          example: "2026-01-01T10:00:00.000Z"
+
+        vgmCutOffDate:
+          type: string
+          format: date-time
+          example: "2026-01-02T10:00:00.000Z"
+
+        mblNumber:
+          type: string
+          example: "MBL123456"
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+
+        message:
+          type: string
+          example: "DSV shipment confirmation details updated successfully"
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+
+        message:
+          type: string
+          example: "Unauthorized"
+
+security:
+  - ApiKeyAuth: []
+    ClientAuthorization: []
+
+paths:
+  /DSV/getShipmentDetails:
+    get:
+      tags:
+        - DSV
+
+      summary: Get pending shipment details
+
+      description: |
+        Returns pending shipment details assigned to DSV.
+
+        Only shipments where:
+        - bookingType = contract
+        - DSV exists in forwarderOrganisationName
+        - DSV status is Pending
+
+        are returned.
+
+        Once MBL is submitted through the confirmation API, shipment status changes to Accepted and the shipment will no longer appear in this API.
+
+      security:
+        - ApiKeyAuth: []
+          ClientAuthorization: []
+
+      responses:
+        "200":
+          description: Shipment details fetched successfully
+
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ShipmentDetailsResponse"
+
+              example:
+                - uniqueShipmentId: "66f123456789abcdef123456"
+                  shipmentDate: "2026-01-01T10:00:00.000Z"
+                  shipperName: "Maxion Wheels"
+                  originPort: "Chennai"
+                  containerNumber: "MSCU1234567"
+                  incoterms: "DAP"
+
+        "401":
+          description: Unauthorized
+
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+              example:
+                success: false
+                message: "Unauthorized"
+
+        "403":
+          description: Invalid client or permission denied
+
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+              examples:
+                InvalidClient:
+                  value:
+                    success: false
+                    message: "Invalid client"
+
+                PermissionDenied:
+                  value:
+                    success: false
+                    message: "Permission denied"
+
+  /confirm-shipment:
+    post:
+      tags:
+        - DSV
+
+      summary: Update shipment confirmation details
+
+      description: |
+        Updates shipment contract details.
+
+        First submission must include:
+
+        - carrierName
+        - carrierBookingNumber
+        - vesselName
+        - gateOutDate
+        - vgmCutOffDate
+
+        MBL number can be omitted during the first submission by sending an empty string.
+
+        Example:
+
+        ```json
+        {
+          "carrierName":"MSC",
+          "carrierBookingNumber":"BK123",
+          "vesselName":"MSC INDIA",
+          "gateOutDate":"2026-01-01T10:00:00.000Z",
+          "vgmCutOffDate":"2026-01-02T10:00:00.000Z",
+          "mblNumber":""
+        }
+        ```
+
+        Shipment remains Pending.
+
+        Once MBL becomes available, call the API again:
+
+        ```json
+        {
+          "mblNumber":"MBL123456"
+        }
+        ```
+
+        Shipment status changes to Accepted and will no longer appear in Get Shipment Details.
+
+      security:
+        - ApiKeyAuth: []
+          ClientAuthorization: []
+
+      parameters:
+        - name: shipmentId
+          in: query
+          required: true
+          description: ShipmentBooking MongoDB _id
+          schema:
+            type: string
+            example: "66f123456789abcdef123456"
+
+      requestBody:
+        required: true
+
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShipmentConfirmationRequest"
+
+            examples:
+              InitialSubmission:
+                summary: First submission without MBL
+
+                value:
+                  carrierName: "MSC"
+                  carrierBookingNumber: "BK123456"
+                  vesselName: "MSC INDIA"
+                  gateOutDate: "2026-01-01T10:00:00.000Z"
+                  vgmCutOffDate: "2026-01-02T10:00:00.000Z"
+                  mblNumber: ""
+
+              MblSubmission:
+                summary: Submit MBL
+
+                value:
+                  mblNumber: "MBL123456"
+
+      responses:
+        "200":
+          description: Shipment updated successfully
+
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+              examples:
+                Pending:
+                  value:
+                    success: true
+                    message: "DSV shipment details updated. MBL number is pending"
+
+                Accepted:
+                  value:
+                    success: true
+                    message: "DSV shipment confirmation details updated successfully"
+
+        "400":
+          description: Validation error
+
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+              examples:
+                MissingShipmentId:
+                  value:
+                    success: false
+                    message: "shipmentId is required in query params"
+
+                MissingFields:
+                  value:
+                    success: false
+                    message: "carrierName, carrierBookingNumber, vesselName, gateOutDate and vgmCutOffDate are required"
+
+                MissingMbl:
+                  value:
+                    success: false
+                    message: "mblNumber is required"
+
+        "401":
+          description: Unauthorized
+
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+        "403":
+          description: Invalid client or permission denied
+
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+        "404":
+          description: Shipment not found
+
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+              example:
+                success: false
+                message: "Shipment not found"

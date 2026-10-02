@@ -1,0 +1,33 @@
+export interface carrierBookings {
+  docReference: string;
+  carrierReference: string;
+  carrierId: string;
+  carrierName: string;
+  invoiceNumber: string;
+  bookingReference: string;
+  pickupLocation: string;
+  pickupCountry: string;
+  pickupZipCode: string;
+  pickupDate: string;
+  readyBytime: string;
+  dropoffLocation: string;
+  dropoffCountry: string;
+  dropoffZipCode: string;
+  consigneeEamilAddress: string;
+  consingneeContactNumber: string;
+  incoTerms: string;
+  tranship: string;
+  cbrStatus: string;
+  createdBy: string;
+  createdByName: string;
+  createdDate: string;
+  modifiedBy: string;
+  modifiedByName: string;
+  modifiedDate: string;
+  activeStatus: string;
+  shipperId: string;
+  shipperName: string;
+  consigneeId: string;
+  consigneeName: string;
+  legInfo: any;
+}

@@ -1,0 +1,37 @@
+export interface BookingRequestHeaders {
+  _id: string;
+  shipperID: string;
+  shipperName: string;
+  pickupLocations: string;
+  pickupCountry: string;
+  pickupZipCode: string;
+  readyByTime: Date;
+  consigneeID: string;
+  consigneeName: string;
+  dropoffLocation: string;
+  dropoffCountry: string;
+  dropoffZipCode: string;
+  consigneeEmail: string;
+  consigneeMobile: string;
+  shipmentDate: Date;
+  shipmentDescription: string;
+  modeofShipment: string;
+  orderReference: string;
+  invoiceReference: string;
+  commodityType: string;
+  itemName: string;
+  forwarderID: string;
+  forwarderName: string;
+  forwarderReference: string;
+  requestedDelivertDate: Date;
+  chaID: string;
+  chaName: string;
+  chaBookingReference: string;
+  incoTerms: string;
+  bookingUUID: string;
+  invoiceQR: string;
+  createdDate: string;
+  createdBy: string;
+  modifiedDate: string;
+  modfiedDate: string;
+}

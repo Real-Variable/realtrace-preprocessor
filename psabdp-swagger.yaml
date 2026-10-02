@@ -1,0 +1,267 @@
+openapi: 3.0.0
+info:
+  title: PSA BDP Shipment APIs
+  version: 1.0.0
+  description: APIs for PSA BDP to fetch pending shipment details and update shipment confirmation details.
+
+servers:
+  - url: https://api.extprepros.uat-realtrace.realware.tech
+    description: UAT server
+  - url: http://localhost:3000
+    description: Local server
+
+tags:
+  - name: PSA BDP
+    description: PSA BDP shipment integration APIs
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+
+    ClientAuthorization:
+      type: http
+      scheme: bearer
+      bearerFormat: clientId
+
+  schemas:
+    ShipmentDetailsResponse:
+      type: object
+      properties:
+        uniqueShipmentId:
+          type: string
+          example: "SHIPMENT_ID_EXAMPLE"
+        shipmentDate:
+          type: string
+          format: date-time
+          example: "2026-01-01T10:00:00.000Z"
+        shippingMode:
+          type: string
+          example: "Maritime Transport"
+        shipperName:
+          type: string
+          example: "Example Shipper Name"
+        originPort:
+          type: string
+          example: "Example Origin Port"
+        containerNumber:
+          type: string
+          example: "CONTAINER_NUMBER_EXAMPLE"
+        forwarderName:
+          type: string
+          example: "FORWARDER_NAME"
+        consigneeName:
+          type: string
+          example: "Example Consignee Name"
+        incoterms:
+          type: string
+          example: "DAP"
+        warehouseName:
+          type: string
+          example: "Example Warehouse"
+
+    ShipmentConfirmationRequest:
+      type: object
+      required:
+        - carrierName
+        - carrierBookingNumber
+        - vesselName
+        - gateOutDate
+        - vgmCutOffDate
+      properties:
+        carrierName:
+          type: string
+          example: "Example Carrier Name"
+        carrierBookingNumber:
+          type: string
+          example: "BOOKING_NUMBER_EXAMPLE"
+        vesselName:
+          type: string
+          example: "VESSEL_NAME_EXAMPLE"
+        gateOutDate:
+          type: string
+          format: date-time
+          example: "2026-01-01T10:00:00.000Z"
+        vgmCutOffDate:
+          type: string
+          format: date-time
+          example: "2026-01-02T10:00:00.000Z"
+        mblNumber:
+          type: string
+          example: ""
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "PSA shipment confirmation details updated successfully"
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: "Unauthorized"
+
+security:
+  - ApiKeyAuth: []
+    ClientAuthorization: []
+
+paths:
+  /getShipmentDetails:
+    get:
+      tags:
+        - PSA BDP
+      summary: Get pending shipment details
+      description: |
+        Fetches shipment booking details assigned to PSA BDP.
+
+        Only shipments with status `Pending` for PSA BDP are returned.
+
+        If confirmation details are submitted without MBL number, the shipment remains `Pending`.
+
+        Once MBL number is submitted, `mblPresent` becomes `true`, shipment status changes to `Accepted`, and the shipment will no longer appear in this API response.
+      security:
+        - ApiKeyAuth: []
+          ClientAuthorization: []
+      responses:
+        "200":
+          description: Pending shipment details fetched successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ShipmentDetailsResponse"
+              example:
+                - uniqueShipmentId: "SHIPMENT_ID_EXAMPLE"
+                  shipmentDate: "2026-01-01T10:00:00.000Z"
+                  shippingMode: "Maritime Transport"
+                  shipperName: "Example Shipper Name"
+                  originPort: "Example Origin Port"
+                  containerNumber: "CONTAINER_NUMBER_EXAMPLE"
+                  forwarderName: "FORWARDER_NAME"
+                  consigneeName: "Example Consignee Name"
+                  incoterms: "DAP"
+                  warehouseName: "Example Warehouse"
+
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+        "403":
+          description: Permission denied or invalid client
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /confirmation:
+    put:
+      tags:
+        - PSA BDP
+      summary: Update shipment confirmation details
+      description: |
+        Updates carrier, vessel, gate out, VGM cutoff, and MBL details for a shipment.
+
+        First request should include carrier, booking, vessel, gate out, and VGM cutoff details.
+
+        If MBL number is not available in the first request, send `mblNumber` as an empty string.
+
+        Until `mblNumber` is submitted, shipment status remains `Pending`.
+
+        When MBL number is available, submit the same request again with `mblNumber`.
+
+        Once `mblNumber` is submitted, `mblPresent` becomes `true`, shipment status changes to `Accepted`, and the shipment will no longer appear in `/getShipmentDetails`.
+      security:
+        - ApiKeyAuth: []
+          ClientAuthorization: []
+      parameters:
+        - name: shipmentId
+          in: query
+          required: true
+          description: MongoDB shipment booking ID received from GET shipment details API.
+          schema:
+            type: string
+            example: "SHIPMENT_ID_EXAMPLE"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShipmentConfirmationRequest"
+            examples:
+              WithoutMbl:
+                summary: First request without MBL
+                value:
+                  carrierName: "Example Carrier Name"
+                  carrierBookingNumber: "BOOKING_NUMBER_EXAMPLE"
+                  vesselName: "VESSEL_NAME_EXAMPLE"
+                  gateOutDate: "2026-01-01T10:00:00.000Z"
+                  vgmCutOffDate: "2026-01-02T10:00:00.000Z"
+                  mblNumber: ""
+              WithMbl:
+                summary: Request with MBL
+                value:
+                  carrierName: "Example Carrier Name"
+                  carrierBookingNumber: "BOOKING_NUMBER_EXAMPLE"
+                  vesselName: "VESSEL_NAME_EXAMPLE"
+                  gateOutDate: "2026-01-01T10:00:00.000Z"
+                  vgmCutOffDate: "2026-01-02T10:00:00.000Z"
+                  mblNumber: "MBL_NUMBER_EXAMPLE"
+      responses:
+        "200":
+          description: Shipment confirmation details updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+              examples:
+                PendingMbl:
+                  value:
+                    success: true
+                    message: "PSA shipment details updated. MBL number is pending"
+                Accepted:
+                  value:
+                    success: true
+                    message: "PSA shipment confirmation details updated successfully"
+
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+        "403":
+          description: Permission denied or invalid client
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+        "404":
+          description: Shipment not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"

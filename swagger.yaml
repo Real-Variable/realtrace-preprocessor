@@ -1,0 +1,423 @@
+# tags:
+# - name: users
+#   description: users API
+
+# paths:
+# # [GET] users
+#   /users:
+#     get:
+#       tags:
+#       - users
+#       summary: Find All Users
+#       responses:
+#         200:
+#           description: 'OK'
+#         500:
+#           description: 'Server Error'
+
+# # [POST] users
+#     post:
+#       tags:
+#       - users
+#       summary: Add User
+#       parameters:
+#       - name: body
+#         in: body
+#         description: user Data
+#         required: true
+#         schema:
+#           $ref: '#/definitions/users'
+#       responses:
+#         201:
+#           description: 'Created'
+#         400:
+#           description: 'Bad Request'
+#         409:
+#           description: 'Conflict'
+#         500:
+#           description: 'Server Error'
+
+# # [GET] users/id
+#   /users/{id}:
+#     get:
+#       tags:
+#       - users
+#       summary: Find User By Id
+#       parameters:
+#       - name: id
+#         in: path
+#         description: User Id
+#         required: true
+#       responses:
+#         200:
+#           description: 'OK'
+#         409:
+#           description: 'Conflict'
+#         500:
+#           description: 'Server Error'
+
+# # [PUT] users/id
+#     put:
+#       tags:
+#       - users
+#       summary: Update User By Id
+#       parameters:
+#       - name: id
+#         in: path
+#         description: user Id
+#         required: true
+#       - name: body
+#         in: body
+#         description: user Data
+#         required: true
+#         schema:
+#           $ref: '#/definitions/users'
+#       responses:
+#         200:
+#           description: 'OK'
+#         400:
+#           description: 'Bad Request'
+#         409:
+#           description: 'Conflict'
+#         500:
+#           description: 'Server Error'
+
+# # [DELETE] users/id
+#     delete:
+#       tags:
+#       - users
+#       summary: Delete User By Id
+#       parameters:
+#       - name: id
+#         in: path
+#         description: user Id
+#         required: true
+#       responses:
+#         200:
+#           description: 'OK'
+#         409:
+#           description: 'Conflict'
+#         500:
+#           description: 'Server Error'
+
+# # definitions
+# definitions:
+#   users:
+#     type: object
+#     required:
+#         - email
+#         - password
+#     properties:
+#       email:
+#         type: string
+#         description: user Email
+#       password:
+#         type: string
+#         description: user Password
+
+# schemes:
+#  - https
+#  - http
+openapi: 3.0.0
+
+info:
+  title: Real Trace API
+  version: 1.0.0
+  description: API documentation for Real Trace Shipment Management System.
+
+servers:
+  - url: https://api.extprepros.uat-realtrace.realware.tech
+    description: UAT Environment
+
+tags:
+  - name: Login
+    description: Authentication APIs
+  - name: Shipment List
+    description: Shipment listing APIs
+  - name: Shipment Acceptance
+    description: Forwarder shipment acceptance APIs
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - bearerAuth: []
+
+paths:
+
+  /auth/realms/REAL_TRACE_UAT_PRO/protocol/openid-connect/token:
+    post:
+      tags:
+        - Login
+      summary: Generate Access Token
+      description: Generate JWT token from Keycloak
+      servers:
+        - url: https://auth.multitenancy.realware.app
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+                - grant_type
+                - client_id
+              properties:
+                username:
+                  type: string
+                  example: user@example.com
+                password:
+                  type: string
+                  example: YourPassword
+                grant_type:
+                  type: string
+                  enum: [password]
+                  default: password
+                client_id:
+                  type: string
+                  enum: [rw_viewer]
+                  default: rw_viewer
+                redirect_uri:
+                  type: string
+                  enum:
+                    - https://auth.multitenancy.realware.app/auth
+                  default: https://auth.multitenancy.realware.app/auth
+      responses:
+        "200":
+          description: Token generated successfully
+        "400":
+          description: Invalid credentials
+        "401":
+          description: Unauthorized
+
+  /api/v1/shipment/listByBookingType:
+    get:
+      tags:
+        - Shipment List
+      summary: Get pending shipments for forwarder
+      description: Returns shipments filtered by booking type for the logged-in forwarder organization.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: bookingType
+          required: true
+          schema:
+            type: string
+            enum: [spot, contract]
+          description: Type of booking
+        - in: query
+          name: status
+          required: false
+          schema:
+            type: string
+          description: Optional status filter
+      responses:
+        "200":
+          description: List of shipments
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  shipments:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        shipmentReference:
+                          type: string
+                        fromName:
+                          type: string
+                        to:
+                          type: string
+                        bookingType:
+                          type: string
+                        status:
+                          type: string
+                        incoterms:
+                          type: string
+                        noOfContainers:
+                          type: integer
+                        NeedByDate:
+                          type: string
+                          format: date-time
+                        totalPackages:
+                          type: number
+                        totalGrossWeight:
+                          type: number
+                        totalNetWeight:
+                          type: number
+                        volume:
+                          type: number
+                        uploadedByUser:
+                          type: string
+        "400":
+          description: Invalid or missing bookingType
+        "401":
+          description: Unauthorized
+        "500":
+          description: Internal Server Error
+
+  /api/v1/forwarderResponse/bookings/accepted/contract:
+    patch:
+      tags:
+        - Shipment Acceptance
+      summary: Accept contract shipment
+      description: Allows a forwarder to accept a shipment booking.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - shipmentId
+              properties:
+                shipmentId:
+                  type: string
+                  example: 68662cd798a1325ea875718a
+      responses:
+        "200":
+          description: Shipment accepted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  msg:
+                    type: string
+        "400":
+          description: Missing shipmentId or organization
+        "401":
+          description: Unauthorized
+        "404":
+          description: Shipment not found
+        "500":
+          description: Internal Server Error
+
+  /api/v1/forwarderResponse/contract-submit:
+    post:
+      tags:
+        - Shipment Acceptance
+      summary: Submit contract shipment details
+      description: Forwarder submits carrier and container details for a contract shipment.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - shipmentId
+                - carrierName
+                - carrierBookingNumber
+                - vesselName
+                - gateOutDate
+                - vgmCutOffDate
+                - containerNumber
+                - mblNumber
+              properties:
+                shipmentId:
+                  type: string
+                carrierName:
+                  type: string
+                carrierBookingNumber:
+                  type: string
+                vesselName:
+                  type: string
+                gateOutDate:
+                  type: string
+                  format: date-time
+                vgmCutOffDate:
+                  type: string
+                  format: date-time
+                containerNumber:
+                  type: string
+                mblNumber:
+                  type: string
+      responses:
+        "201":
+          description: Response submitted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+        "400":
+          description: Missing required fields
+        "401":
+          description: Unauthorized
+        "404":
+          description: ShipmentBooking not found
+        "409":
+          description: Response already submitted
+        "500":
+          description: Internal Server Error
+
+  /api/v1/forwarderResponse/accepted/contract:
+    get:
+      tags:
+        - Shipment Acceptance
+      summary: Get accepted contract shipments
+      description: Returns shipments that have been accepted by forwarders.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of accepted shipments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    _id:
+                      type: string
+                    from:
+                      type: string
+                    to:
+                      type: string
+                    forwarders:
+                      type: array
+                      items:
+                        type: string
+                    status:
+                      type: string
+                    incoterms:
+                      type: string
+                    packlistPath:
+                      type: string
+                    invoicePath:
+                      type: string
+                    uploadedBy:
+                      type: string
+                    NeedByDate:
+                      type: string
+                      format: date-time
+                    noOfContainers:
+                      type: integer
+                    uploadedByUser:
+                      type: string
+        "400":
+          description: Missing organization name
+        "401":
+          description: Unauthorized
+        "500":
+          description: Internal Server Error
